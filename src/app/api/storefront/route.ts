@@ -4,6 +4,11 @@ import { ensureSeeded } from "@/lib/seed";
 import SiteSettings from "@/models/SiteSettings";
 import Category from "@/models/Category";
 import Product from "@/models/Product";
+import {
+  FALLBACK_CATEGORIES,
+  FALLBACK_PRODUCTS,
+  FALLBACK_SETTINGS,
+} from "@/lib/fallbackData";
 
 export async function GET() {
   try {
@@ -30,11 +35,12 @@ export async function GET() {
       bestSellers,
       featuredProducts,
     });
-  } catch (err) {
-    console.error("Storefront GET error:", err);
-    return NextResponse.json(
-      { error: "Unable to load storefront data." },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({
+      settings: FALLBACK_SETTINGS,
+      categories: FALLBACK_CATEGORIES,
+      bestSellers: FALLBACK_PRODUCTS.filter((p) => p.isBestSeller),
+      featuredProducts: FALLBACK_PRODUCTS.filter((p) => p.isFeatured),
+    });
   }
 }

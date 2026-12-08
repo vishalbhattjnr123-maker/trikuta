@@ -12,6 +12,7 @@ import { ensureSeeded } from "@/lib/seed";
 import SiteSettings from "@/models/SiteSettings";
 import { StoreShell } from "@/components/StoreShell";
 import { ContactFormClient } from "@/components/ContactFormClient";
+import { FALLBACK_SETTINGS } from "@/lib/fallbackData";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,15 @@ export const metadata: Metadata = {
 };
 
 export default async function ContactPage() {
-  await connectDB();
-  await ensureSeeded();
-  const settingsDoc = await SiteSettings.findOne({ key: "main" }).lean();
-  const settings = settingsDoc ? JSON.parse(JSON.stringify(settingsDoc)) : null;
+  let settings = FALLBACK_SETTINGS;
+  try {
+    await connectDB();
+    await ensureSeeded();
+    const settingsDoc = await SiteSettings.findOne({ key: "main" }).lean();
+    if (settingsDoc) settings = JSON.parse(JSON.stringify(settingsDoc));
+  } catch {
+    // Fallback to static contact info if DB is unreachable
+  }
 
   const email = settings?.businessEmail || "care@trikutanaturals.com";
   const phone = settings?.businessPhone || "+91 191 255 0148";

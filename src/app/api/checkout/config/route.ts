@@ -3,13 +3,14 @@ import { connectDB } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import SiteSettings from "@/models/SiteSettings";
 import { getRazorpayConfig } from "@/lib/razorpay";
+import { FALLBACK_SETTINGS } from "@/lib/fallbackData";
 
 export async function GET() {
+  const rzp = getRazorpayConfig();
   try {
     await connectDB();
     await ensureSeeded();
     const settings = await SiteSettings.findOne({ key: "main" }).lean();
-    const rzp = getRazorpayConfig();
 
     return NextResponse.json({
       razorpayConfigured: rzp.isConfigured,
@@ -19,11 +20,14 @@ export async function GET() {
       freeShippingThreshold: settings?.freeShippingThreshold ?? 999,
       standardShippingCharge: settings?.standardShippingCharge ?? 79,
     });
-  } catch (err) {
-    console.error("Checkout config error:", err);
-    return NextResponse.json(
-      { error: "Unable to load checkout configuration." },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({
+      razorpayConfigured: rzp.isConfigured,
+      razorpayMode: rzp.mode,
+      keyId: rzp.keyId || null,
+      codEnabled: FALLBACK_SETTINGS.codEnabled,
+      freeShippingThreshold: FALLBACK_SETTINGS.freeShippingThreshold,
+      standardShippingCharge: FALLBACK_SETTINGS.standardShippingCharge,
+    });
   }
 }

@@ -1,22 +1,14 @@
 import type { Metadata } from "next";
-import { Playfair_Display, DM_Sans } from "next/font/google";
+import "@fontsource/playfair-display/400.css";
+import "@fontsource/playfair-display/500.css";
+import "@fontsource/playfair-display/600.css";
+import "@fontsource/playfair-display/700.css";
+import "@fontsource/dm-sans/400.css";
+import "@fontsource/dm-sans/500.css";
+import "@fontsource/dm-sans/600.css";
+import "@fontsource/dm-sans/700.css";
 import "./globals.css";
 import { StoreProvider } from "@/components/StoreProvider";
-
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
-  display: "swap",
-});
-
-const dmSans = DM_Sans({
-  variable: "--font-dm-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -73,11 +65,7 @@ export default function RootLayout({
   };
 
   return (
-    <html
-      lang="en"
-      data-scroll-behavior="smooth"
-      className={`${playfair.variable} ${dmSans.variable} h-full`}
-    >
+    <html lang="en" data-scroll-behavior="smooth" className="h-full">
       <body className="min-h-full flex flex-col antialiased selection:bg-[#152B1F] selection:text-[#FAF7F2]">
         <script
           type="application/ld+json"

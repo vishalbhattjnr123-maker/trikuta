@@ -17,26 +17,42 @@ import {
   TestimonialSwiper,
   SocialGallerySwiper,
 } from "@/components/HomeSwipers";
+import {
+  FALLBACK_CATEGORIES,
+  FALLBACK_PRODUCTS,
+  FALLBACK_SETTINGS,
+} from "@/lib/fallbackData";
 import { CategoryDTO, ProductDTO, SiteSettingsDTO } from "@/types/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  await connectDB();
-  await ensureSeeded();
+  let settings: SiteSettingsDTO = FALLBACK_SETTINGS;
+  let categories: CategoryDTO[] = FALLBACK_CATEGORIES;
+  let allProducts: ProductDTO[] = FALLBACK_PRODUCTS;
 
-  const [settingsDoc, categoryDocs, allProductsDocs] = await Promise.all([
-    SiteSettings.findOne({ key: "main" }).lean(),
-    Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
-    Product.find({ isActive: true })
-      .populate("category", "name slug")
-      .sort({ isBestSeller: -1, isFeatured: -1, createdAt: -1 })
-      .lean(),
-  ]);
+  try {
+    await connectDB();
+    await ensureSeeded();
 
-  const settings: SiteSettingsDTO = JSON.parse(JSON.stringify(settingsDoc));
-  const categories: CategoryDTO[] = JSON.parse(JSON.stringify(categoryDocs));
-  const allProducts: ProductDTO[] = JSON.parse(JSON.stringify(allProductsDocs));
+    const [settingsDoc, categoryDocs, allProductsDocs] = await Promise.all([
+      SiteSettings.findOne({ key: "main" }).lean(),
+      Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
+      Product.find({ isActive: true })
+        .populate("category", "name slug")
+        .sort({ isBestSeller: -1, isFeatured: -1, createdAt: -1 })
+        .lean(),
+    ]);
+
+    if (settingsDoc) settings = JSON.parse(JSON.stringify(settingsDoc));
+    if (categoryDocs.length > 0)
+      categories = JSON.parse(JSON.stringify(categoryDocs));
+    if (allProductsDocs.length > 0)
+      allProducts = JSON.parse(JSON.stringify(allProductsDocs));
+  } catch {
+    // Graceful fallback when MongoDB is not connected yet (e.g. initial cloud preview)
+  }
+
   const bestSellers = allProducts.filter((p) => p.isBestSeller);
   const featured = allProducts.filter((p) => p.isFeatured);
 

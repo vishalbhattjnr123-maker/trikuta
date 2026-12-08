@@ -7,6 +7,7 @@ import { connectDB } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import SiteSettings from "@/models/SiteSettings";
 import { StoreShell } from "@/components/StoreShell";
+import { FALLBACK_SETTINGS } from "@/lib/fallbackData";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +18,15 @@ export const metadata: Metadata = {
 };
 
 export default async function AboutPage() {
-  await connectDB();
-  await ensureSeeded();
-  const settingsDoc = await SiteSettings.findOne({ key: "main" }).lean();
-  const settings = settingsDoc ? JSON.parse(JSON.stringify(settingsDoc)) : null;
+  let settings = FALLBACK_SETTINGS;
+  try {
+    await connectDB();
+    await ensureSeeded();
+    const settingsDoc = await SiteSettings.findOne({ key: "main" }).lean();
+    if (settingsDoc) settings = JSON.parse(JSON.stringify(settingsDoc));
+  } catch {
+    // Fallback to static editorial copy if DB is unreachable
+  }
 
   return (
     <StoreShell>

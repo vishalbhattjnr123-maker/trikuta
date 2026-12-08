@@ -2,6 +2,7 @@ import React from "react";
 import { connectDB } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import SiteSettings from "@/models/SiteSettings";
+import { FALLBACK_SETTINGS } from "@/lib/fallbackData";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 import { CartDrawer } from "./CartDrawer";
@@ -11,14 +12,14 @@ export async function StoreShell({
 }: {
   children: React.ReactNode;
 }) {
-  let settings = null;
+  let settings = FALLBACK_SETTINGS;
   try {
     await connectDB();
     await ensureSeeded();
     const doc = await SiteSettings.findOne({ key: "main" }).lean();
-    settings = doc ? JSON.parse(JSON.stringify(doc)) : null;
+    if (doc) settings = JSON.parse(JSON.stringify(doc));
   } catch {
-    settings = null;
+    // Graceful fallback
   }
 
   return (

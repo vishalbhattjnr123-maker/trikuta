@@ -6,6 +6,7 @@ import Category from "@/models/Category";
 import Product from "@/models/Product";
 import { StoreShell } from "@/components/StoreShell";
 import { ShopCatalogClient } from "@/components/ShopCatalogClient";
+import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS } from "@/lib/fallbackData";
 
 export const dynamic = "force-dynamic";
 
@@ -20,41 +21,63 @@ export default async function ShopPage({
 }: {
   searchParams: Promise<{ category?: string; q?: string; sort?: string }>;
 }) {
-  await connectDB();
-  await ensureSeeded();
-
   const sp = await searchParams;
   const initialCategory = sp.category || "all";
   const initialQuery = sp.q || "";
   const initialSort = sp.sort || "featured";
 
-  const filter: Record<string, unknown> = { isActive: true };
-  if (initialCategory !== "all") {
-    const cat = await Category.findOne({ slug: initialCategory });
-    if (cat) filter.category = cat._id;
-  }
-  if (initialQuery) {
-    filter.$or = [
-      { name: { $regex: initialQuery, $options: "i" } },
-      { shortDescription: { $regex: initialQuery, $options: "i" } },
-    ];
-  }
+  let categories = FALLBACK_CATEGORIES;
+  let products = FALLBACK_PRODUCTS;
 
-  const [categoryDocs, productDocs] = await Promise.all([
-    Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
-    Product.find(filter)
-      .populate("category", "name slug")
-      .sort({ isFeatured: -1, createdAt: -1 })
-      .lean(),
-  ]);
+  try {
+    await connectDB();
+    await ensureSeeded();
+
+    const filter: Record<string, unknown> = { isActive: true };
+    if (initialCategory !== "all") {
+      const cat = await Category.findOne({ slug: initialCategory });
+      if (cat) filter.category = cat._id;
+    }
+    if (initialQuery) {
+      filter.$or = [
+        { name: { $regex: initialQuery, $options: "i" } },
+        { shortDescription: { $regex: initialQuery, $options: "i" } },
+      ];
+    }
+
+    const [categoryDocs, productDocs] = await Promise.all([
+      Category.find({ isActive: true }).sort({ displayOrder: 1 }).lean(),
+      Product.find(filter)
+        .populate("category", "name slug")
+        .sort({ isFeatured: -1, createdAt: -1 })
+        .lean(),
+    ]);
+
+    if (categoryDocs.length > 0)
+      categories = JSON.parse(JSON.stringify(categoryDocs));
+    products = JSON.parse(JSON.stringify(productDocs));
+  } catch {
+    // Fallback filter when MongoDB is unavailable
+    products = FALLBACK_PRODUCTS.filter((p) => {
+      const catSlug =
+        typeof p.category === "object" ? p.category.slug : "";
+      const matchCat =
+        initialCategory === "all" || catSlug === initialCategory;
+      const matchQ =
+        !initialQuery ||
+        p.name.toLowerCase().includes(initialQuery.toLowerCase()) ||
+        p.shortDescription.toLowerCase().includes(initialQuery.toLowerCase());
+      return matchCat && matchQ;
+    });
+  }
 
   return (
     <StoreShell>
       <Suspense fallback={<div className="p-12 text-center">Loading catalog...</div>}>
         <ShopCatalogClient
           key={`${initialCategory}-${initialQuery}-${initialSort}`}
-          initialProducts={JSON.parse(JSON.stringify(productDocs))}
-          categories={JSON.parse(JSON.stringify(categoryDocs))}
+          initialProducts={products}
+          categories={categories}
           initialCategory={initialCategory}
           initialQuery={initialQuery}
           initialSort={initialSort}

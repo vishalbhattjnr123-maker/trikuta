@@ -3,19 +3,20 @@ import { connectDB } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import Product from "@/models/Product";
 import Category from "@/models/Category";
+import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS } from "@/lib/fallbackData";
 
 export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const q = searchParams.get("q")?.trim() || "";
+  const categorySlug = searchParams.get("category")?.trim() || "";
+  const minPrice = Number(searchParams.get("minPrice") || 0);
+  const maxPrice = Number(searchParams.get("maxPrice") || 0);
+  const sort = searchParams.get("sort") || "featured";
+  const limit = Math.min(Number(searchParams.get("limit") || 50), 100);
+
   try {
     await connectDB();
     await ensureSeeded();
-
-    const { searchParams } = new URL(req.url);
-    const q = searchParams.get("q")?.trim() || "";
-    const categorySlug = searchParams.get("category")?.trim() || "";
-    const minPrice = Number(searchParams.get("minPrice") || 0);
-    const maxPrice = Number(searchParams.get("maxPrice") || 0);
-    const sort = searchParams.get("sort") || "featured";
-    const limit = Math.min(Number(searchParams.get("limit") || 50), 100);
 
     const filter: Record<string, unknown> = { isActive: true };
 
@@ -48,7 +49,8 @@ export async function GET(req: NextRequest) {
     else if (sort === "price-desc") sortSpec = { price: -1 };
     else if (sort === "rating") sortSpec = { ratingAvg: -1, ratingCount: -1 };
     else if (sort === "newest") sortSpec = { createdAt: -1 };
-    else if (sort === "bestseller") sortSpec = { isBestSeller: -1, ratingAvg: -1 };
+    else if (sort === "bestseller")
+      sortSpec = { isBestSeller: -1, ratingAvg: -1 };
 
     const [products, categories] = await Promise.all([
       Product.find(filter)
@@ -60,11 +62,30 @@ export async function GET(req: NextRequest) {
     ]);
 
     return NextResponse.json({ products, categories });
-  } catch (err) {
-    console.error("Products GET error:", err);
-    return NextResponse.json(
-      { error: "Unable to fetch products." },
-      { status: 500 }
-    );
+  } catch {
+    let list = [...FALLBACK_PRODUCTS];
+    if (categorySlug && categorySlug !== "all") {
+      list = list.filter(
+        (p) => typeof p.category === "object" && p.category.slug === categorySlug
+      );
+    }
+    if (q) {
+      const lower = q.toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(lower) ||
+          p.shortDescription.toLowerCase().includes(lower)
+      );
+    }
+    if (minPrice > 0) list = list.filter((p) => p.price >= minPrice);
+    if (maxPrice > 0) list = list.filter((p) => p.price <= maxPrice);
+    if (sort === "price-asc") list.sort((a, b) => a.price - b.price);
+    else if (sort === "price-desc") list.sort((a, b) => b.price - a.price);
+    else if (sort === "rating") list.sort((a, b) => b.ratingAvg - a.ratingAvg);
+
+    return NextResponse.json({
+      products: list.slice(0, limit),
+      categories: FALLBACK_CATEGORIES,
+    });
   }
 }

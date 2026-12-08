@@ -3,15 +3,16 @@ import { connectDB } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import Product from "@/models/Product";
 import Review from "@/models/Review";
+import { FALLBACK_PRODUCTS } from "@/lib/fallbackData";
 
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
+  const { slug } = await context.params;
   try {
     await connectDB();
     await ensureSeeded();
-    const { slug } = await context.params;
 
     const product = await Product.findOne({ slug, isActive: true })
       .populate("category", "name slug")
@@ -44,11 +45,21 @@ export async function GET(
       reviews,
       relatedProducts,
     });
-  } catch (err) {
-    console.error("Product detail GET error:", err);
-    return NextResponse.json(
-      { error: "Unable to fetch product details." },
-      { status: 500 }
-    );
+  } catch {
+    const product = FALLBACK_PRODUCTS.find((p) => p.slug === slug);
+    if (!product) {
+      return NextResponse.json(
+        { error: "Product not found." },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json({
+      product,
+      reviews: [],
+      relatedProducts: FALLBACK_PRODUCTS.filter((p) => p.slug !== slug).slice(
+        0,
+        4
+      ),
+    });
   }
 }

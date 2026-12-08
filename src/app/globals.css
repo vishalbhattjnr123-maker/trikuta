@@ -5,6 +5,8 @@
 @import "swiper/css/effect-fade";
 
 :root {
+  --font-playfair: "Playfair Display";
+  --font-dm-sans: "DM Sans";
   --bg-ivory: #faf7f2;
   --bg-linen: #f2ebe0;
   --bg-beige: #e6dccf;
